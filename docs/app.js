@@ -29,5 +29,25 @@ $("queryForm").addEventListener("submit",ev=>{ev.preventDefault();run()});docume
 $("file").addEventListener("change",async ev=>{const f=ev.target.files[0];if(!f)return;try{if(!/\.(txt|md)$/i.test(f.name)||f.size>24000)throw Error("Choose a text file under 24 KB.");let text=(await f.text()).trim();if(!text)throw Error("The document is empty.");if(docs.length>=40)throw Error("Reset sample data before adding more documents.");for(let i=0;i<text.length;i+=700){if(docs.length>=40)break;docs.push({name:f.name+" · chunk "+(Math.floor(i/700)+1),text:text.slice(i,i+700)})}renderDocs();$("uploadStatus").textContent="Indexed locally in this browser session."}catch(e){$("uploadStatus").textContent=e.message}finally{ev.target.value=""}});
 $("reset").addEventListener("click",()=>{docs=samples.map(x=>({...x}));renderDocs();$("uploadStatus").textContent="Sample documents restored.";run()});
 renderDocs();run();
+const palettes=[
+["Ocean Teal","#72e9d4","#6b8dff","#172a49","#08796d"],
+["Royal Gold","#ffd78a","#a78bfa","#372453","#8a5b17"],
+["Electric Blue","#81c6ff","#7c58ff","#192e6a","#135ca8"],
+["Crimson","#ff7b9a","#ffad65","#4b1c35","#b02b4d"],
+["Emerald","#89f5a4","#28b6c5","#143932","#16733a"],
+["Rose Quartz","#ffa9da","#bb8aff","#492743","#a13683"],
+["Arctic Ice","#c1f0ff","#75a6ff","#263e55","#35679f"],
+["Sunset","#ffbd78","#ff6e8c","#4a2d36","#9e4c13"],
+["Cyber Lime","#d5fb7c","#7bd6ff","#303c1e","#557400"],
+["Midnight Violet","#d0b9ff","#7688f9","#302447","#6551a4"]];
+let paletteIndex=0,cycle=null;
+const root=document.documentElement;
+function setPalette(i){paletteIndex=i;const [name,a,b,halo,strong]=palettes[i];root.style.setProperty("--accent",a);root.style.setProperty("--blue",b);root.style.setProperty("--halo",halo);root.style.setProperty("--strong",strong);$("paletteName").textContent=name;document.querySelectorAll(".swatch").forEach((el,j)=>el.setAttribute("aria-pressed",String(i===j)));try{localStorage.setItem("omni-colour",String(i))}catch(e){}}
+palettes.forEach(([name,a,b],i)=>{const btn=node("button",null,"swatch");btn.type="button";btn.title=name;btn.setAttribute("aria-label",name);btn.setAttribute("aria-pressed","false");btn.style.setProperty("--sw1",a);btn.style.setProperty("--sw2",b);btn.append(node("i"),node("span",name));btn.addEventListener("click",()=>{stopCycle();setPalette(i)});$("palettes").append(btn)});
+function stopCycle(){if(cycle){clearInterval(cycle);cycle=null;}$("autoPalette").textContent="▶ Play transitions";$("autoPalette").setAttribute("aria-pressed","false")}
+$("autoPalette").addEventListener("click",()=>{if(cycle){stopCycle();return}setPalette((paletteIndex+1)%palettes.length);cycle=setInterval(()=>setPalette((paletteIndex+1)%palettes.length),1600);$("autoPalette").textContent="Ⅱ Pause transitions";$("autoPalette").setAttribute("aria-pressed","true")});
+function setLight(light){root.classList.toggle("light",light);$("lightMode").textContent=light?"☾ Dark mode":"☀ Light mode";$("lightMode").setAttribute("aria-pressed",String(light));try{localStorage.setItem("omni-light",String(light))}catch(e){}}
+$("lightMode").addEventListener("click",()=>setLight(!root.classList.contains("light")));
+let saved=0,light=false;try{saved=Number(localStorage.getItem("omni-colour")||0);light=localStorage.getItem("omni-light")==="true"}catch(e){}setPalette(Number.isInteger(saved)&&saved>=0&&saved<10?saved:0);setLight(light);
 fetch("evaluation.json").then(r=>{if(!r.ok)throw Error("Unavailable");return r.json()}).then(data=>{$("evalResults").replaceChildren(...data.cases.map(c=>{const a=node("article");const detail=node("div");detail.append(node("strong",c.label),node("p",c.question),node("p",c.answer?.answer||c.error||""));a.append(detail,node("span",`${c.passed?"PASS":"FAIL"} · ${(c.elapsed_ms/1000).toFixed(2)}s`,"pass"));return a}))}).catch(()=>{$("evalResults").textContent="The recorded report is unavailable in this preview. Download the JSON to inspect it."});
 }
